@@ -1,0 +1,20 @@
+{
+  "Records": [
+    {
+      "messageId": "45f4a112-93cd-4781-81b6-a03c6db451e7",
+      "receiptHandle": "AQEB...",
+      "body": "{\n  \"deal_id\": \"DL-2025-010\",\n  \"s3_input_key\": \"deal-engine-prod/deals/DL-2025-010/generated/property_summary.md\",\n  \"loan_product\": \"DSCR\",\n  \"borrower_strategy\": \"fix-flip\"\n}",
+      "attributes": {
+        "ApproximateReceiveCount": "1",
+        "SentTimestamp": "1722842111111",
+        "SenderId": "ARO123456EXAMPLE",
+        "ApproximateFirstReceiveTimestamp": "1722842111222"
+      },
+      "messageAttributes": {},
+      "md5OfBody": "4bfa1d78c9832c67c31343a0830b8e14",
+      "eventSource": "aws:sqs",
+      "eventSourceARN": "arn:aws:sqs:us-east-1:123456789012:eligibility-analysis-queue",
+      "awsRegion": "us-east-1"
+    }
+  ]
+}

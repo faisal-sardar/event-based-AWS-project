@@ -1,0 +1,201 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  Automated Quote Processing Pipeline - Serverless SAM Template
+
+Globals:
+  Function:
+    Runtime: python3.11
+    Timeout: 900
+    MemorySize: 512
+    Tracing: Active
+    Environment:
+      Variables:
+        S3_BUCKET: deal-engine-prod
+        LOG_BUCKET: quote-engine-logs
+        DB_SECRET_NAME: quote-engine-db-secret
+    Tags:
+      Project: QuoteEngine
+    Layers:
+      - !Ref SharedDependenciesLayer
+
+Resources:
+
+  ## Shared Layer for all functions
+  SharedDependenciesLayer:
+    Type: AWS::Serverless::LayerVersion
+    Properties:
+      LayerName: shared-dependencies
+      Description: Common packages and utils (e.g. psycopg2, boto3)
+      ContentUri: shared_layer/
+      CompatibleRuntimes:
+        - python3.11
+      RetentionPolicy: Retain
+
+  ## Example Lambda - quote-generator
+  QuoteGeneratorFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: quote-generator
+      Handler: handler.lambda_handler
+      CodeUri: lambdas/quote-generator/
+      Description: Combines summaries and creates HTML/PDF quote
+      Events:
+        SQSTrigger:
+          Type: SQS
+          Properties:
+            Queue: !GetAtt QuoteGenerationQueue.Arn
+      Policies:
+        - AmazonS3FullAccess
+        - AWSSecretsManagerGetSecretValuePolicy
+        - Version: '2012-10-17'
+          Statement:
+            - Effect: Allow
+              Action:
+                - rds-data:*
+              Resource: "*"
+
+  ActionItemCreatorFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: action-item-creator
+      Description: Creates action items in the database and logs the action
+      CodeUri: lambdas/action-item-creator/
+      Handler: handler.lambda_handler
+      Runtime: python3.11
+      Timeout: 60
+      MemorySize: 256
+      Events:
+        SQSTrigger:
+          Type: SQS
+          Properties:
+            Queue: !GetAtt ActionItemQueue.Arn
+      Environment:
+        Variables:
+          S3_BUCKET: deal-engine-prod
+          LOG_BUCKET: quote-engine-logs
+          DB_SECRET_NAME: quote-engine-db-secret
+      Policies:
+        - AWSSecretsManagerGetSecretValuePolicy
+        - Version: '2012-10-17'
+          Statement:
+            - Effect: Allow
+              Action:
+                - rds-data:*
+              Resource: "*"
+            - Effect: Allow
+              Action:
+                - s3:PutObject
+              Resource: arn:aws:s3:::quote-engine-logs/*
+  
+  ContactValidatorFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: contact-validator
+      Description: Checks if broker or borrower exists and updates contact stats or inserts into intake
+      CodeUri: lambdas/contact-validator/
+      Handler: handler.lambda_handler
+      Runtime: python3.11
+      Timeout: 60
+      MemorySize: 256
+      Events:
+        SQSTrigger:
+          Type: SQS
+          Properties:
+            Queue: !GetAtt ContactValidationQueue.Arn
+      Environment:
+        Variables:
+          S3_BUCKET: deal-engine-prod
+          LOG_BUCKET: quote-engine-logs
+          DB_SECRET_NAME: quote-engine-db-secret
+      Policies:
+        - AWSSecretsManagerGetSecretValuePolicy
+        - Version: '2012-10-17'
+          Statement:
+            - Effect: Allow
+              Action:
+                - rds-data:*
+              Resource: "*"
+            - Effect: Allow
+              Action:
+                - s3:PutObject
+              Resource: arn:aws:s3:::quote-engine-logs/*
+
+
+####################################################################################
+  ## SQS Queue for quote-generator trigger
+  QuoteGenerationQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: quote-generation-queue
+      VisibilityTimeout: 900
+
+  ActionItemQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: action-item-queue
+      VisibilityTimeout: 60
+
+  ContactValidationQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: contact-validation-queue
+      VisibilityTimeout: 60
+
+
+  
+
+  ## S3 Bucket (optional if already exists)
+  QuoteEngineS3Bucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: deal-engine-prod
+      VersioningConfiguration:
+        Status: Enabled
+
+  ## Logging Bucket
+  LogBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: quote-engine-logs
+      VersioningConfiguration:
+        Status: Enabled
+      LifecycleConfiguration:
+        Rules:
+          - Status: Enabled
+            ExpirationInDays: 30
+            Prefix: logs/
+            Id: ExpireOldLogs
+
+Outputs:
+  QuoteGeneratorFunction:
+    Description: "Lambda Function ARN for quote-generator"
+    Value: !GetAtt QuoteGeneratorFunction.Arn
+
+  QuoteGenerationQueueURL:
+    Description: "SQS Queue URL"
+    Value: !Ref QuoteGenerationQueue
+
+  SharedDependenciesLayerArn:
+    Description: "Lambda Layer ARN"
+    Value: !Ref SharedDependenciesLayer
+
+    ActionItemCreatorFunctionArn:
+    Description: "ARN for action-item-creator Lambda"
+    Value: !GetAtt ActionItemCreatorFunction.Arn
+
+  ActionItemQueueURL:
+    Description: "URL for action item queue"
+    Value: !Ref ActionItemQueue
+
+  ContactValidatorFunctionArn:
+    Description: "ARN for contact-validator Lambda"
+    Value: !GetAtt ContactValidatorFunction.Arn
+
+  ContactValidationQueueURL:
+    Description: "URL for contact-validation SQS queue"
+    Value: !Ref ContactValidationQueue
+
+
+
+######################################################################

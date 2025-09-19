@@ -1,0 +1,18 @@
+{
+  "Records": [
+    {
+      "messageId": "msg-property-api-2025-001",
+      "receiptHandle": "MessageReceiptHandle",
+      "body": "{\n  \"deal_id\": \"DL-2025-001\",\n  \"property_address\": \"123 Main St, Austin, TX\",\n  \"loan_product_type\": \"DSCR\"\n}",
+      "attributes": {
+        "ApproximateReceiveCount": "1",
+        "SentTimestamp": "1722899300000",
+        "SenderId": "AIDAEXAMPLE",
+        "ApproximateFirstReceiveTimestamp": "1722899304999"
+      },
+      "eventSource": "aws:sqs",
+      "eventSourceARN": "arn:aws:sqs:us-east-1:123456789012:property-api-queue",
+      "awsRegion": "us-east-1"
+    }
+  ]
+}

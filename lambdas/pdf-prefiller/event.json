@@ -1,0 +1,20 @@
+{
+  "Records": [
+    {
+      "messageId": "msg-prefill-dscr-01",
+      "receiptHandle": "MessageReceiptHandle",
+      "body": "{\n  \"deal_id\": \"DL-2025-037\",\n  \"loan_product_type\": \"DSCR\",\n  \"form_fields\": {\n    \"borrower_name\": \"John Doe\",\n    \"loan_amount\": \"500000\",\n    \"property_address\": \"123 Main St, Austin, TX\",\n    \"email\": \"john.doe@example.com\",\n    \"phone\": \"555-123-4567\"\n  },\n  \"template_s3_key\": \"templates/dscr_application.pdf\"\n}",
+      "attributes": {
+        "ApproximateReceiveCount": "1",
+        "SentTimestamp": "1722892000000",
+        "SenderId": "AIDAEXAMPLE",
+        "ApproximateFirstReceiveTimestamp": "1722892001999"
+      },
+      "messageAttributes": {},
+      "md5OfBody": "d8f8e1a6a6d1234567890abcdefabcd",
+      "eventSource": "aws:sqs",
+      "eventSourceARN": "arn:aws:sqs:us-east-1:123456789012:pdf-prefill-queue",
+      "awsRegion": "us-east-1"
+    }
+  ]
+}

@@ -1,0 +1,367 @@
+-- Enable UUIDs if not already
+CREATE EXTENSION IF NOT EXISTS pgcrypto;  -- for gen_random_uuid()
+
+/* ================================
+   1) action_items.action_items
+   Used by: action-item-creator (after you point it here)
+   ================================ */
+CREATE SCHEMA IF NOT EXISTS action_items;
+
+DO $$ BEGIN
+  CREATE TYPE action_status_enum AS ENUM ('open','in_progress','done','canceled');
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+
+CREATE TABLE IF NOT EXISTS action_items.action_items (
+  action_item_id  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  deal_id         TEXT NOT NULL,
+  action_type     TEXT NOT NULL,
+  status          action_status_enum NOT NULL DEFAULT 'open',
+  created_by      TEXT NOT NULL DEFAULT 'pipeline',
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  notes           TEXT,
+  payload         JSONB
+);
+
+CREATE INDEX IF NOT EXISTS idx_action_items_deal    ON action_items.action_items (deal_id);
+CREATE INDEX IF NOT EXISTS idx_action_items_status  ON action_items.action_items (status);
+CREATE INDEX IF NOT EXISTS idx_action_items_payload ON action_items.action_items USING GIN (payload);
+
+-- Only one open/in_progress item per (deal_id, action_type)
+CREATE UNIQUE INDEX IF NOT EXISTS uq_action_items_open
+ON action_items.action_items (deal_id, action_type)
+WHERE status IN ('open','in_progress');
+
+-- updated_at trigger
+CREATE OR REPLACE FUNCTION action_items.set_updated_at()
+RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  NEW.updated_at := now();
+  RETURN NEW;
+END $$;
+
+DROP TRIGGER IF EXISTS trg_action_items_updated_at ON action_items.action_items;
+CREATE TRIGGER trg_action_items_updated_at
+BEFORE UPDATE ON action_items.action_items
+FOR EACH ROW EXECUTE FUNCTION action_items.set_updated_at();
+
+
+/* ================================
+   2) pipeline.property_api_responses
+   Used by: property-api-caller (db_utils.insert_property_api_response)
+   ================================ */
+CREATE SCHEMA IF NOT EXISTS pipeline;
+
+CREATE TABLE IF NOT EXISTS pipeline.property_api_responses (
+  deal_id        TEXT PRIMARY KEY,
+  batchdata_json JSONB NOT NULL,
+  rentcast_json  JSONB NOT NULL,
+  created_by     TEXT NOT NULL DEFAULT 'lambda',
+  created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at     TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_property_api_responses_deal
+  ON pipeline.property_api_responses (deal_id);
+
+-- updated_at trigger
+CREATE OR REPLACE FUNCTION pipeline.set_updated_at()
+RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  NEW.updated_at := now();
+  RETURN NEW;
+END $$;
+
+DROP TRIGGER IF EXISTS trg_property_api_responses_upd ON pipeline.property_api_responses;
+CREATE TRIGGER trg_property_api_responses_upd
+BEFORE UPDATE ON pipeline.property_api_responses
+FOR EACH ROW EXECUTE FUNCTION pipeline.set_updated_at();
+
+
+/* ================================
+   3) pipeline.llm_outputs
+   Used by: property-data-summarizer & quote-generator (db_utils.insert_llm_response)
+   ================================ */
+CREATE TABLE IF NOT EXISTS pipeline.llm_outputs (
+  deal_id    TEXT NOT NULL,
+  step       TEXT NOT NULL,
+  md         TEXT,
+  html       TEXT,
+  created_by TEXT NOT NULL DEFAULT 'lambda',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (deal_id, step)
+);
+
+CREATE INDEX IF NOT EXISTS idx_llm_outputs_deal ON pipeline.llm_outputs (deal_id);
+
+DROP TRIGGER IF EXISTS trg_llm_outputs_upd ON pipeline.llm_outputs;
+CREATE TRIGGER trg_llm_outputs_upd
+BEFORE UPDATE ON pipeline.llm_outputs
+FOR EACH ROW EXECUTE FUNCTION pipeline.set_updated_at();
+
+
+/* ================================
+   4) pipeline.pipeline_live
+   Used by: pipeline-status-monitor (reads deal_id, status, updated_at)
+   ================================ */
+DO $$ BEGIN
+  CREATE TYPE pipeline_status_enum AS ENUM ('queued','running','waiting','failed','completed');
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+
+CREATE TABLE IF NOT EXISTS pipeline.pipeline_live (
+  deal_id     TEXT PRIMARY KEY,
+  status      pipeline_status_enum NOT NULL DEFAULT 'queued',
+  updated_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  -- optional helpers if you want them later:
+  last_step   TEXT,
+  last_error  TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_pipeline_live_status ON pipeline.pipeline_live (status);
+
+-- updated_at trigger (re-use function in schema pipeline)
+DROP TRIGGER IF EXISTS trg_pipeline_live_upd ON pipeline.pipeline_live;
+CREATE TRIGGER trg_pipeline_live_upd
+BEFORE UPDATE ON pipeline.pipeline_live
+FOR EACH ROW EXECUTE FUNCTION pipeline.set_updated_at();
+
+
+
+
+-- ====== prerequisites ======
+CREATE EXTENSION IF NOT EXISTS pgcrypto;  -- for gen_random_uuid()
+
+-- ====== schemas ======
+CREATE SCHEMA IF NOT EXISTS pipeline;
+CREATE SCHEMA IF NOT EXISTS deal_pipeline;  -- compat views
+
+-- ====== helper: updated_at trigger function (in schema pipeline) ======
+CREATE OR REPLACE FUNCTION pipeline.set_updated_at()
+RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  NEW.updated_at := now();
+  RETURN NEW;
+END $$;
+
+-- ====================================================================
+-- A) LIVE STATUS (used by pipeline-status-monitor; code-friendly name)
+-- ====================================================================
+DO $$ BEGIN
+  CREATE TYPE pipeline_status_enum AS ENUM ('queued','running','waiting','failed','completed');
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+
+CREATE TABLE IF NOT EXISTS pipeline.pipeline_live (
+  deal_id     TEXT PRIMARY KEY,
+  status      pipeline_status_enum NOT NULL DEFAULT 'queued',
+  updated_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  last_step   TEXT,
+  last_error  TEXT
+);
+
+DROP TRIGGER IF EXISTS trg_pipeline_live_upd ON pipeline.pipeline_live;
+CREATE TRIGGER trg_pipeline_live_upd
+BEFORE UPDATE ON pipeline.pipeline_live
+FOR EACH ROW EXECUTE FUNCTION pipeline.set_updated_at();
+
+-- ====================================================================
+-- B) WORK QUEUE SNAPSHOT/AUDIT (helpful for ops dashboards)
+-- ====================================================================
+DO $$ BEGIN
+  CREATE TYPE pipeline_job_status_enum AS ENUM ('queued','running','failed','done','skipped');
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+
+CREATE TABLE IF NOT EXISTS pipeline.processing_queue (
+  id           BIGSERIAL PRIMARY KEY,
+  deal_id      TEXT NOT NULL,
+  step         TEXT NOT NULL,                      -- e.g., 'property_api'
+  status       pipeline_job_status_enum NOT NULL DEFAULT 'queued',
+  priority     SMALLINT NOT NULL DEFAULT 5,        -- 1(high) .. 9(low)
+  attempts     INT NOT NULL DEFAULT 0,
+  visible_at   TIMESTAMPTZ NOT NULL DEFAULT now(), -- when it became visible / next retry time
+  last_error   TEXT,
+  message      JSONB,                               -- copy of SQS payload if desired
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_processing_queue_step_status ON pipeline.processing_queue (step, status);
+CREATE INDEX IF NOT EXISTS idx_processing_queue_deal ON pipeline.processing_queue (deal_id);
+CREATE INDEX IF NOT EXISTS idx_processing_queue_visible ON pipeline.processing_queue (status, priority, visible_at);
+CREATE INDEX IF NOT EXISTS idx_processing_queue_message ON pipeline.processing_queue USING GIN (message);
+
+DROP TRIGGER IF EXISTS trg_processing_queue_upd ON pipeline.processing_queue;
+CREATE TRIGGER trg_processing_queue_upd
+BEFORE UPDATE ON pipeline.processing_queue
+FOR EACH ROW EXECUTE FUNCTION pipeline.set_updated_at();
+
+-- ====================================================================
+-- C) API RESPONSES (already referenced by your code)
+-- ====================================================================
+CREATE TABLE IF NOT EXISTS pipeline.property_api_responses (
+  deal_id        TEXT PRIMARY KEY,
+  batchdata_json JSONB NOT NULL,
+  rentcast_json  JSONB NOT NULL,
+  created_by     TEXT NOT NULL DEFAULT 'lambda',
+  created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at     TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_property_api_responses_deal
+  ON pipeline.property_api_responses (deal_id);
+
+DROP TRIGGER IF EXISTS trg_property_api_responses_upd ON pipeline.property_api_responses;
+CREATE TRIGGER trg_property_api_responses_upd
+BEFORE UPDATE ON pipeline.property_api_responses
+FOR EACH ROW EXECUTE FUNCTION pipeline.set_updated_at();
+
+-- ====================================================================
+-- D) LLM OUTPUTS (already referenced by your code)
+-- ====================================================================
+CREATE TABLE IF NOT EXISTS pipeline.llm_outputs (
+  deal_id    TEXT NOT NULL,
+  step       TEXT NOT NULL,         -- e.g., 'property_summary'
+  md         TEXT,
+  html       TEXT,
+  created_by TEXT NOT NULL DEFAULT 'lambda',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (deal_id, step)
+);
+
+CREATE INDEX IF NOT EXISTS idx_llm_outputs_deal ON pipeline.llm_outputs (deal_id);
+
+DROP TRIGGER IF EXISTS trg_llm_outputs_upd ON pipeline.llm_outputs;
+CREATE TRIGGER trg_llm_outputs_upd
+BEFORE UPDATE ON pipeline.llm_outputs
+FOR EACH ROW EXECUTE FUNCTION pipeline.set_updated_at();
+
+-- ====================================================================
+-- E) DEAL FOLDERS (populated by s3-folder-creator; useful reference)
+-- ====================================================================
+CREATE TABLE IF NOT EXISTS pipeline.deal_folders (
+  deal_id     TEXT PRIMARY KEY,
+  s3_bucket   TEXT NOT NULL,
+  base_prefix TEXT NOT NULL,     -- e.g., 'deals/{deal_id}/'
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+DROP TRIGGER IF EXISTS trg_deal_folders_upd ON pipeline.deal_folders;
+CREATE TRIGGER trg_deal_folders_upd
+BEFORE UPDATE ON pipeline.deal_folders
+FOR EACH ROW EXECUTE FUNCTION pipeline.set_updated_at();
+
+-- ====================================================================
+-- F) PROCESSED QUOTES (final artifacts your quote-generator produces)
+-- ====================================================================
+CREATE TABLE IF NOT EXISTS pipeline.processed_quotes (
+  deal_id        TEXT PRIMARY KEY,
+  bucket         TEXT NOT NULL,
+  quote_html_key TEXT NOT NULL,
+  quote_pdf_key  TEXT,
+  version        INT NOT NULL DEFAULT 1,
+  summary_html   TEXT,
+  generated_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at     TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+DROP TRIGGER IF EXISTS trg_processed_quotes_upd ON pipeline.processed_quotes;
+CREATE TRIGGER trg_processed_quotes_upd
+BEFORE UPDATE ON pipeline.processed_quotes
+FOR EACH ROW EXECUTE FUNCTION pipeline.set_updated_at();
+
+-- ====================================================================
+-- G) OPTIONAL UNDERWRITING TABLES (stubs you can extend later)
+-- ====================================================================
+CREATE TABLE IF NOT EXISTS pipeline.dscr_underwriting (
+  deal_id           TEXT PRIMARY KEY,
+  dscr              NUMERIC,                -- debt service coverage ratio
+  noi_monthly       NUMERIC,                -- net operating income (monthly)
+  piti_monthly      NUMERIC,                -- payment + taxes + insurance
+  ltv_percent       NUMERIC,
+  assumptions       JSONB,                  -- any inputs/assumptions used
+  created_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at        TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+DROP TRIGGER IF EXISTS trg_dscr_uw_upd ON pipeline.dscr_underwriting;
+CREATE TRIGGER trg_dscr_uw_upd
+BEFORE UPDATE ON pipeline.dscr_underwriting
+FOR EACH ROW EXECUTE FUNCTION pipeline.set_updated_at();
+
+CREATE TABLE IF NOT EXISTS pipeline.rtl_underwriting (
+  deal_id           TEXT PRIMARY KEY,
+  arv               NUMERIC,                -- after-repair value
+  rehab_budget      NUMERIC,
+  hold_months       INT,
+  interest_cost     NUMERIC,
+  profit            NUMERIC,
+  roi_percent       NUMERIC,
+  assumptions       JSONB,
+  created_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at        TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+DROP TRIGGER IF EXISTS trg_rtl_uw_upd ON pipeline.rtl_underwriting;
+CREATE TRIGGER trg_rtl_uw_upd
+BEFORE UPDATE ON pipeline.rtl_underwriting
+FOR EACH ROW EXECUTE FUNCTION pipeline.set_updated_at();
+
+-- ====================================================================
+-- H) OPTIONAL PROCESSING LOGS (if you want DB-side breadcrumbs)
+-- ====================================================================
+CREATE TABLE IF NOT EXISTS pipeline.processing_logs (
+  id         BIGSERIAL PRIMARY KEY,
+  deal_id    TEXT NOT NULL,
+  step       TEXT,
+  level      TEXT,               -- INFO/WARN/ERROR
+  message    TEXT,
+  extra      JSONB,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_processing_logs_deal ON pipeline.processing_logs (deal_id);
+CREATE INDEX IF NOT EXISTS idx_processing_logs_extra ON pipeline.processing_logs USING GIN (extra);
+
+-- ====================================================================
+-- COMPATIBILITY VIEWS under deal_pipeline.*  (keeps old names working)
+-- ====================================================================
+-- singular vs plural / different schema expected by diagrams
+DROP VIEW IF EXISTS deal_pipeline.property_api_response;
+CREATE VIEW deal_pipeline.property_api_response AS
+SELECT * FROM pipeline.property_api_responses;
+
+DROP VIEW IF EXISTS deal_pipeline.llm_responses;
+CREATE VIEW deal_pipeline.llm_responses AS
+SELECT deal_id, step, md, html, created_by, created_at, updated_at
+FROM pipeline.llm_outputs;
+
+DROP VIEW IF EXISTS deal_pipeline.pipeline_live;
+CREATE VIEW deal_pipeline.pipeline_live AS
+SELECT * FROM pipeline.pipeline_live;
+
+DROP VIEW IF EXISTS deal_pipeline.processing_queue;
+CREATE VIEW deal_pipeline.processing_queue AS
+SELECT * FROM pipeline.processing_queue;
+
+DROP VIEW IF EXISTS deal_pipeline.deal_folders;
+CREATE VIEW deal_pipeline.deal_folders AS
+SELECT * FROM pipeline.deal_folders;
+
+DROP VIEW IF EXISTS deal_pipeline.processed_quotes;
+CREATE VIEW deal_pipeline.processed_quotes AS
+SELECT * FROM pipeline.processed_quotes;
+
+-- (only if you want the underwriting tables visible there too)
+DROP VIEW IF EXISTS deal_pipeline.dscr_underwriting;
+CREATE VIEW deal_pipeline.dscr_underwriting AS
+SELECT * FROM pipeline.dscr_underwriting;
+
+DROP VIEW IF EXISTS deal_pipeline.rtl_underwriting;
+CREATE VIEW deal_pipeline.rtl_underwriting AS
+SELECT * FROM pipeline.rtl_underwriting;
+

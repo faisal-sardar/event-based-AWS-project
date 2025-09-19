@@ -1,0 +1,5 @@
+{
+  "deal_id": "deal-smoke-002",
+  "current_step": "contact_validation",
+  "payload": { "customer_name": "Acme Test" }
+}

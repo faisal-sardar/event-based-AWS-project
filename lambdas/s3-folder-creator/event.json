@@ -1,0 +1,18 @@
+{
+  "Records": [
+    {
+      "messageId": "msg-folder-create-2025-001",
+      "receiptHandle": "MessageReceiptHandle",
+      "body": "{\n  \"deal_id\": \"DL-2025-001\",\n  \"loan_product_type\": \"DSCR\"\n}",
+      "attributes": {
+        "ApproximateReceiveCount": "1",
+        "SentTimestamp": "1722900000000",
+        "SenderId": "AIDAEXAMPLE",
+        "ApproximateFirstReceiveTimestamp": "1722900013999"
+      },
+      "eventSource": "aws:sqs",
+      "eventSourceARN": "arn:aws:sqs:us-east-1:123456789012:folder-creation-queue",
+      "awsRegion": "us-east-1"
+    }
+  ]
+}

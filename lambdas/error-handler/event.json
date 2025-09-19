@@ -1,0 +1,20 @@
+{
+  "Records": [
+    {
+      "messageId": "12345678-dlq-msg-001",
+      "receiptHandle": "AQEBxYc123EXAMPLE",
+      "body": "{\n  \"deal_id\": \"DL-2025-042\",\n  \"step\": \"quote-generator\",\n  \"error\": \"KeyError: 'loan_amount'\",\n  \"input_event\": {\n    \"deal_id\": \"DL-2025-042\",\n    \"s3_input_key\": \"deal-engine-prod/deals/DL-2025-042/generated/property_summary.md\"\n  }\n}",
+      "attributes": {
+        "ApproximateReceiveCount": "1",
+        "SentTimestamp": "1722870000000",
+        "SenderId": "AROEXAMPLE",
+        "ApproximateFirstReceiveTimestamp": "1722870000999"
+      },
+      "messageAttributes": {},
+      "md5OfBody": "ab34cd21ef12gh90",
+      "eventSource": "aws:sqs",
+      "eventSourceARN": "arn:aws:sqs:us-east-1:123456789012:error-queue",
+      "awsRegion": "us-east-1"
+    }
+  ]
+}

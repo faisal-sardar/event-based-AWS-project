@@ -1,0 +1,24 @@
+{
+  "status": {
+    "code": 200,
+    "text": "OK"
+  },
+  "results": {
+    "properties": [],
+    "meta": {
+      "apiVersion": "6.57.0",
+      "performance": {
+        "totalRequestTime": 188,
+        "startTime": "2025-08-27T08:37:42.508Z",
+        "endTime": "2025-08-27T08:37:42.696Z"
+      },
+      "results": {
+        "requestCount": 1,
+        "matchCount": 0,
+        "noMatchCount": 1,
+        "errorCount": 0
+      },
+      "requestId": "jUbwujQpqqGVN97"
+    }
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "deal_id": "deal-smoke-001",
+  "current_step": "folder_creation",
+  "payload": {
+    "customer_name": "Acme Test",
+    "address": "123 Main St",
+    "notes": "smoke test"
+  }
+}

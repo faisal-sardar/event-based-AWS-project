@@ -1,0 +1,20 @@
+{
+  "Records": [
+    {
+      "messageId": "abcd-1234",
+      "receiptHandle": "MessageReceiptHandle",
+      "body": "{\"deal_id\": \"DL-2025-023\", \"s3_input_key\": \"deal-engine-prod/deals/DL-2025-023/form_data.json\"}",
+      "attributes": {
+        "ApproximateReceiveCount": "1",
+        "SentTimestamp": "1722880000000",
+        "SenderId": "AIDAEXAMPLE",
+        "ApproximateFirstReceiveTimestamp": "1722880000999"
+      },
+      "messageAttributes": {},
+      "md5OfBody": "e99a18c428cb38d5f260853678922e03",
+      "eventSource": "aws:sqs",
+      "eventSourceARN": "arn:aws:sqs:us-east-1:123456789012:loan-summary-queue",
+      "awsRegion": "us-east-1"
+    }
+  ]
+}

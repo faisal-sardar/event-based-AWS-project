@@ -1,0 +1,20 @@
+{
+  "Records": [
+    {
+      "messageId": "abc-123456",
+      "receiptHandle": "SomeHandle",
+      "body": "{\"deal_id\": \"DL-1001\", \"action_type\": \"quote_ready\", \"created_by\": \"auto-pipeline\"}",
+      "attributes": {
+        "ApproximateReceiveCount": "1",
+        "SentTimestamp": "1691168400000",
+        "SenderId": "arn:aws:iam::123456789012:role/lambda-role",
+        "ApproximateFirstReceiveTimestamp": "1691168400001"
+      },
+      "messageAttributes": {},
+      "md5OfBody": "string",
+      "eventSource": "aws:sqs",
+      "eventSourceARN": "arn:aws:sqs:us-east-1:123456789012:action-item-queue",
+      "awsRegion": "us-east-1"
+    }
+  ]
+}

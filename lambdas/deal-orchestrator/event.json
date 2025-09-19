@@ -1,0 +1,20 @@
+{
+  "Records": [
+    {
+      "messageId": "c7e7fcd1-b10e-42a5-bd93-e3d2e7c9a321",
+      "receiptHandle": "AQEBpZCPv5Z9f...",
+      "body": "{\"deal_id\": \"DL-2025-001\", \"loan_product\": \"DSCR\"}",
+      "attributes": {
+        "ApproximateReceiveCount": "1",
+        "SentTimestamp": "1722799999999",
+        "SenderId": "ARO123EXAMPLE",
+        "ApproximateFirstReceiveTimestamp": "1722800000000"
+      },
+      "messageAttributes": {},
+      "md5OfBody": "41b3d2b4adf9739b93944ed41d0fd103",
+      "eventSource": "aws:sqs",
+      "eventSourceARN": "arn:aws:sqs:us-east-1:123456789012:deal-processing-queue",
+      "awsRegion": "us-east-1"
+    }
+  ]
+}

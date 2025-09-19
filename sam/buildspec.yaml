@@ -1,0 +1,42 @@
+version: 0.2
+
+phases:
+  install:
+    runtime-versions:
+      python: 3.11
+    commands:
+      - echo " Installing AWS SAM CLI and dependencies..."
+      - pip install --upgrade pip
+      - pip install aws-sam-cli
+
+  pre_build:
+    commands:
+      - echo " Pre-build phase started..."
+      - sam --version
+      - echo " Validating SAM template..."
+      - sam validate
+
+  build:
+    commands:
+      - echo " Building the SAM application..."
+      - sam build
+
+  post_build:
+    commands:
+      - echo " Packaging SAM application for deployment..."
+      - sam package \
+          --template-file .aws-sam/build/template.yaml \
+          --s3-bucket $S3_DEPLOY_BUCKET \
+          --output-template-file packaged.yaml
+      - echo " SAM application packaged"
+      - echo " Storing output artifacts..."
+      - sam deploy \
+          --template-file packaged.yaml \
+          --stack-name $STACK_NAME \
+          --capabilities CAPABILITY_IAM CAPABILITY_NAMED_IAM CAPABILITY_AUTO_EXPAND \
+          --region $AWS_REGION \
+          --no-fail-on-empty-changeset
+
+artifacts:
+  files:
+    - packaged.yaml

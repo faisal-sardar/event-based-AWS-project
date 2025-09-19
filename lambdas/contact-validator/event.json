@@ -1,0 +1,11 @@
+{
+  "Records": [
+    {
+      "messageId": "msg-001",
+      "body": "{\"deal_id\": \"DL-2025-001\", \"broker_email\": \"broker@example.com\", \"borrower_email\": \"borrower@example.com\"}",
+      "eventSource": "aws:sqs",
+      "eventSourceARN": "arn:aws:sqs:us-east-1:123456789012:contact-validation-queue",
+      "awsRegion": "us-east-1"
+    }
+  ]
+}

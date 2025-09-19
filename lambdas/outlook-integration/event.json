@@ -1,0 +1,20 @@
+{
+  "Records": [
+    {
+      "messageId": "msg-outlook-draft-01",
+      "receiptHandle": "MessageReceiptHandle",
+      "body": "{\n  \"deal_id\": \"DL-2025-037\",\n  \"recipient_email\": \"broker@example.com\",\n  \"recipient_name\": \"Jane Broker\",\n  \"email_subject\": \"Quote Summary for DL-2025-037\",\n  \"body_summary_key\": \"deal-engine-prod/deals/DL-2025-037/generated/quote_summary.html\",\n  \"attachments\": [\n    \"deal-engine-prod/deals/DL-2025-037/generated/quote_summary.pdf\",\n    \"deal-engine-prod/deals/DL-2025-037/documents/pre_filled_application.pdf\"\n  ]\n}",
+      "attributes": {
+        "ApproximateReceiveCount": "1",
+        "SentTimestamp": "1722888500000",
+        "SenderId": "AIDAEXAMPLE",
+        "ApproximateFirstReceiveTimestamp": "1722888500999"
+      },
+      "messageAttributes": {},
+      "md5OfBody": "d6d3e1c7668e749a2a0aeb03e6cf1234",
+      "eventSource": "aws:sqs",
+      "eventSourceARN": "arn:aws:sqs:us-east-1:123456789012:email-draft-queue",
+      "awsRegion": "us-east-1"
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "Records": [
+    {
+      "eventID": "1",
+      "eventName": "INSERT",
+      "eventVersion": "1.1",
+      "eventSource": "aws:dynamodb",
+      "awsRegion": "us-east-1",
+      "dynamodb": {
+        "ApproximateCreationDateTime": 1722793066,
+        "Keys": {
+          "deal_id": {
+            "S": "DL-2025-001"
+          }
+        },
+        "NewImage": {
+          "deal_id": { "S": "DL-2025-001" },
+          "created_at": { "S": "2025-08-04T18:23:45Z" },
+          "broker_email": { "S": "broker@example.com" },
+          "borrower_email": { "S": "borrower@example.com" },
+          "loan_product": { "S": "DSCR" }
+        },
+        "SequenceNumber": "111",
+        "SizeBytes": 42,
+        "StreamViewType": "NEW_IMAGE"
+      },
+      "eventSourceARN": "arn:aws:dynamodb:us-east-1:123456789012:table/intake_raw/stream/2025-08-04T00:00:00.000"
+    }
+  ]
+}

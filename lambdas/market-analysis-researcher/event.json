@@ -1,0 +1,20 @@
+{
+  "Records": [
+    {
+      "messageId": "market-analysis-req-001",
+      "receiptHandle": "MessageReceiptHandle",
+      "body": "{\"deal_id\": \"DL-2025-031\", \"strategy\": \"STR\", \"property_address\": \"123 Lakeview Blvd, Austin, TX\"}",
+      "attributes": {
+        "ApproximateReceiveCount": "1",
+        "SentTimestamp": "1722885550000",
+        "SenderId": "AIDAEXAMPLE",
+        "ApproximateFirstReceiveTimestamp": "1722885550999"
+      },
+      "messageAttributes": {},
+      "md5OfBody": "d6d5e1c7688e749a2a0aeb03e6cfb13e",
+      "eventSource": "aws:sqs",
+      "eventSourceARN": "arn:aws:sqs:us-east-1:123456789012:market-research-queue",
+      "awsRegion": "us-east-1"
+    }
+  ]
+}

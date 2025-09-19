@@ -1,0 +1,10 @@
+{
+  "source": "aws.events",
+  "detail-type": "Scheduled Event",
+  "time": "2025-08-04T08:00:00Z",
+  "region": "us-east-1",
+  "resources": [
+    "arn:aws:events:us-east-1:123456789012:rule/pipeline-status-check-schedule"
+  ],
+  "detail": {}
+}
